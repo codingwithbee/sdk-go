@@ -126,6 +126,24 @@ func WithAPI(baseURL string) Option
 func WithHTTPClient(client *http.Client) Option
 ```
 
+Backend mapping:
+
+| Operation | CLI | API |
+| --- | --- | --- |
+| `Version` | `bee-gui --version` | `GET /v1/version` |
+| `ListTools` | `--list-tools --json` | `GET /v1/tools` |
+| `ListWorkspaces` | `--list-workspaces --json` | `GET /v1/workspaces` |
+| `CreateWorkspace` | `--create-workspace <dir[0]> --name ... --directory ...` | `POST /v1/workspaces` `{name,path,directories}` |
+| `DeleteWorkspace` | `--delete-workspace <idOrName> --json` | `DELETE /v1/workspaces/{idOrName}` |
+| `ListChats` | `--list-chats --workspace ... --json` | `GET /v1/chats?workspace=...` |
+| `CreateChat` | `--create-chat --workspace ... --name ... --json` | `POST /v1/chats` `{workspace,title}` |
+| `GetChat` | `--show-chat <id> --json` | `GET /v1/chats/{id}` |
+| `DeleteChat` | `--delete-chat <id> --json` | `DELETE /v1/chats/{id}` |
+| `SendMessage` | `--prompt ... --chat ... --json` | `POST /v1/chats/{id}/messages` |
+| `StreamMessage` | same, NDJSON | `POST /v1/chats/{id}/messages/stream` |
+| `CheckUpdate` | `--check-update --json` | `GET /v1/update` |
+| `Update` | `--update --json` | `POST /v1/update` |
+
 Defaults are `bee-gui`, `http://127.0.0.1:8787`, and a fresh `http.Client`.
 The default backend is CLI.
 

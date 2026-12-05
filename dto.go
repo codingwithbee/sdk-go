@@ -1,0 +1,142 @@
+package bee
+
+// Values reported by VersionInfo.Backend.
+const (
+	// BackendCLI identifies a client using the bee-gui command line frontend.
+	BackendCLI = "cli"
+	// BackendAPI identifies a client using the Bee HTTP API.
+	BackendAPI = "api"
+)
+
+// Frontend slugs used by the Bee distribution endpoints.
+const (
+	// FrontendCLI is the distribution slug of the command line frontend.
+	FrontendCLI = "bee-cli"
+	// FrontendAPI is the distribution slug of the HTTP API frontend.
+	FrontendAPI = "bee-api"
+)
+
+// Defaults used by NewClient, UseCli and UseApi.
+const (
+	// DefaultCLICommand is the command used when UseCli receives an empty name.
+	DefaultCLICommand = "bee-gui"
+	// DefaultAPIBaseURL is the HTTP API base URL used when UseApi receives an
+	// empty value.
+	DefaultAPIBaseURL = "http://127.0.0.1:8787"
+)
+
+// VersionInfo describes the selected frontend and its bundled agent.
+type VersionInfo struct {
+	// Frontend is the distribution slug of the selected frontend, for example
+	// "bee-cli" or "bee-api".
+	Frontend string `json:"frontend"`
+	// Version is the frontend package version.
+	Version string `json:"version"`
+	// AgentVersion is the version of the embedded Bee agent.
+	AgentVersion string `json:"agent_version"`
+	// Backend is either BackendCLI or BackendAPI.
+	Backend string `json:"backend"`
+}
+
+// Workspace is a registered Bee workspace.
+type Workspace struct {
+	// ID is the backend identifier. The CLI does not expose workspace ids, so
+	// in CLI mode the workspace name is used instead.
+	ID string `json:"id"`
+	// Name is the unique, case-insensitive workspace name.
+	Name string `json:"name"`
+	// Directories are the absolute directories that belong to the workspace.
+	Directories []string `json:"directories"`
+}
+
+// Chat is a conversation stored in a workspace.
+type Chat struct {
+	// ID is the stable conversation identifier.
+	ID string `json:"id"`
+	// WorkspaceID identifies the owning workspace. In CLI mode this is the
+	// workspace reference accepted by the CLI (typically its name or path).
+	WorkspaceID string `json:"workspace_id"`
+	// Title is the user-visible conversation title.
+	Title string `json:"title"`
+}
+
+// MessageOptions customizes a SendMessage or StreamMessage call.
+type MessageOptions struct {
+	// Provider overrides the active provider for the request.
+	Provider string `json:"provider,omitempty"`
+	// Model overrides the active model for the request.
+	Model string `json:"model,omitempty"`
+	// Yes approves dangerous tool calls without prompting. It maps to --yes in
+	// CLI mode and auto_approve in API mode.
+	Yes bool `json:"yes,omitempty"`
+	// Images are image file paths attached to the prompt.
+	Images []string `json:"images,omitempty"`
+}
+
+// MessageResult is the outcome of a completed SendMessage call.
+type MessageResult struct {
+	// ChatID is the conversation the message was sent to.
+	ChatID string `json:"chat_id"`
+	// Text is the concatenated assistant text produced by the run.
+	Text string `json:"text"`
+	// Events contains every bee.stream event emitted by the run, including the
+	// terminal done event.
+	Events []StreamEvent `json:"events"`
+}
+
+// StreamEvent is one bee.stream v1 event.
+//
+// Data is the complete decoded event object, so callers can inspect fields
+// that are not represented by dedicated Go types (usage, tool payloads,
+// notices, and so on). Type is a convenience copy of Data["type"].
+type StreamEvent struct {
+	// Type is the bee.stream event type, for example "message_delta" or
+	// "done".
+	Type string `json:"type"`
+	// Data is the complete decoded event object.
+	Data map[string]any `json:"data"`
+}
+
+// UpdateInfo describes whether a newer frontend or agent release is available.
+type UpdateInfo struct {
+	// Available reports whether the remote frontend or agent version differs
+	// from the local version.
+	Available bool `json:"available"`
+	// Frontend is the distribution slug being checked, for example "bee-cli".
+	Frontend string `json:"frontend"`
+	// CurrentVersion is the installed frontend version.
+	CurrentVersion string `json:"current_version"`
+	// LatestVersion is the published frontend version.
+	LatestVersion string `json:"latest_version"`
+	// CurrentAgentVersion is the agent version bundled with the installed
+	// frontend.
+	CurrentAgentVersion string `json:"current_agent_version"`
+	// LatestAgentVersion is the published agent version.
+	LatestAgentVersion string `json:"latest_agent_version"`
+	// DownloadURL is the optional direct download location for the update.
+	DownloadURL string `json:"download_url,omitempty"`
+}
+
+// UpdateProgress reports installation progress. Phase is "downloading" or
+// "installing"; Total is zero when the backend does not know the total size.
+type UpdateProgress struct {
+	// Phase is the current update phase: "downloading" or "installing".
+	Phase string `json:"phase"`
+	// Received is the number of bytes downloaded or processed so far.
+	Received int64 `json:"received"`
+	// Total is the expected number of bytes, or zero when unknown.
+	Total int64 `json:"total,omitempty"`
+}
+
+// UpdateResult is the outcome of an Update call.
+type UpdateResult struct {
+	// Updated reports whether the frontend or agent was changed.
+	Updated bool `json:"updated"`
+	// RestartRequired reports whether the process must restart to use the new
+	// version.
+	RestartRequired bool `json:"restart_required"`
+	// Version is the installed version after the update.
+	Version string `json:"version"`
+	// Message is an optional human-readable detail from the backend.
+	Message string `json:"message,omitempty"`
+}

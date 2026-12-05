@@ -1,0 +1,24 @@
+package bee
+
+import "context"
+
+// transport is the runtime-selected backend implementation. Client swaps the
+// concrete transport when UseCli or UseApi is called.
+type transport interface {
+	Version(ctx context.Context) (VersionInfo, error)
+	ListTools(ctx context.Context) ([]string, error)
+	ListWorkspaces(ctx context.Context) ([]Workspace, error)
+	CreateWorkspace(ctx context.Context, name string, directories []string) (Workspace, error)
+	DeleteWorkspace(ctx context.Context, idOrName string) error
+
+	ListChats(ctx context.Context, workspace string) ([]Chat, error)
+	CreateChat(ctx context.Context, workspace, title string) (Chat, error)
+	GetChat(ctx context.Context, chatID string) (Chat, error)
+	DeleteChat(ctx context.Context, chatID string) error
+
+	SendMessage(ctx context.Context, chatID, prompt string, options MessageOptions) (MessageResult, error)
+	StreamMessage(ctx context.Context, chatID, prompt string, onEvent func(StreamEvent)) error
+
+	CheckUpdate(ctx context.Context) (UpdateInfo, error)
+	Update(ctx context.Context, onProgress func(UpdateProgress)) (UpdateResult, error)
+}

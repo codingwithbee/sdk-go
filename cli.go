@@ -10,7 +10,7 @@ import (
 	"strings"
 )
 
-// cliTransport implements transport by invoking the bee-gui command line
+// cliTransport implements transport by invoking the bee-cli command line
 // frontend with --json and parsing its JSON / NDJSON output.
 type cliTransport struct {
 	command string
@@ -29,7 +29,7 @@ type commandResult struct {
 	exitCode int
 }
 
-// Version runs `bee-gui --version` and parses the human-readable line.
+// Version runs `bee-cli --version` and parses the human-readable line.
 func (t *cliTransport) Version(ctx context.Context) (VersionInfo, error) {
 	result, err := t.run(ctx, "--version")
 	if err != nil {

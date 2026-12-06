@@ -14,7 +14,7 @@ func newFakeCLI(t *testing.T, body string) (command string, logPath string) {
 	t.Helper()
 	directory := t.TempDir()
 	logPath = filepath.Join(directory, "args.log")
-	command = filepath.Join(directory, "bee-gui")
+	command = filepath.Join(directory, "bee-cli")
 	script := "#!/bin/sh\n" +
 		"if [ -n \"$FAKE_LOG\" ]; then printf '%s\\n' \"$*\" >> \"$FAKE_LOG\"; fi\n" +
 		body + "\n"

@@ -1,7 +1,7 @@
 // Package bee is the official Go client for the Bee ecosystem.
 //
 // A Client talks to one Bee frontend at a time. Two backends are supported:
-// the bee-gui command line frontend and the Bee HTTP API. Both expose the same
+// the bee-cli command line frontend and the Bee HTTP API. Both expose the same
 // methods and return the same DTOs, so applications can switch transports at
 // runtime without changing their business logic.
 //
@@ -41,7 +41,7 @@ type Client struct {
 type Option func(*Client)
 
 // WithCLI selects the command line backend and sets the command to execute.
-// An empty command keeps the default ("bee-gui").
+// An empty command keeps the default ("bee-cli").
 func WithCLI(command string) Option {
 	return func(c *Client) {
 		c.configureCLI(command)
@@ -68,7 +68,7 @@ func WithHTTPClient(client *http.Client) Option {
 }
 
 // NewClient creates a Client. With no options it uses the CLI backend with the
-// default "bee-gui" command. Options are applied in order, so the last backend
+// default "bee-cli" command. Options are applied in order, so the last backend
 // option wins.
 func NewClient(options ...Option) *Client {
 	c := &Client{
@@ -89,7 +89,7 @@ func NewClient(options ...Option) *Client {
 }
 
 // UseCli switches to the CLI backend and resets the transport. An empty
-// command keeps the default "bee-gui". It returns the receiver for chaining.
+// command keeps the default "bee-cli". It returns the receiver for chaining.
 func (c *Client) UseCli(command string) *Client {
 	c.mu.Lock()
 	defer c.mu.Unlock()

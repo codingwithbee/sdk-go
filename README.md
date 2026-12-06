@@ -7,7 +7,7 @@ The SDK is a transport client: it owns no agent state, storage, provider
 configuration or update logic. Every operation is delegated to one selectable
 backend:
 
-- **CLI mode** runs the `bee-gui` command line frontend with `--json` and parses
+- **CLI mode** runs the `bee-cli` command line frontend with `--json` and parses
   its JSON / NDJSON output.
 - **API mode** calls the Bee HTTP API under `/v1`.
 
@@ -43,7 +43,7 @@ import (
 
 func main() {
 	ctx := context.Background()
-	client := bee.NewClient() // bee-gui, CLI mode
+	client := bee.NewClient() // bee-cli, CLI mode
 
 	version, err := client.Version(ctx)
 	if err != nil {
@@ -62,9 +62,9 @@ func main() {
 Use a different command, for example an absolute path or a wrapper:
 
 ```go
-client := bee.NewClient(bee.WithCLI("/opt/bee/bin/bee-gui"))
+client := bee.NewClient(bee.WithCLI("/opt/bee/bin/bee-cli"))
 // or
-client.UseCli("/opt/bee/bin/bee-gui")
+client.UseCli("/opt/bee/bin/bee-cli")
 ```
 
 ### API mode
@@ -84,7 +84,7 @@ client := bee.NewClient().
 	UseApi("http://127.0.0.1:8787")
 
 // ...later...
-client.UseCli("bee-gui")
+client.UseCli("bee-cli")
 ```
 
 `UseCli` and `UseApi` always return the client and reset the active transport.
@@ -130,7 +130,7 @@ Backend mapping:
 
 | Operation | CLI | API |
 | --- | --- | --- |
-| `Version` | `bee-gui --version` | `GET /v1/version` |
+| `Version` | `bee-cli --version` | `GET /v1/version` |
 | `ListTools` | `--list-tools --json` | `GET /v1/tools` |
 | `ListWorkspaces` | `--list-workspaces --json` | `GET /v1/workspaces` |
 | `CreateWorkspace` | `--create-workspace <dir[0]> --name ... --directory ...` | `POST /v1/workspaces` `{name,path,directories}` |
@@ -144,7 +144,7 @@ Backend mapping:
 | `CheckUpdate` | `--check-update --json` | `GET /v1/update` |
 | `Update` | `--update --json` | `POST /v1/update` |
 
-Defaults are `bee-gui`, `http://127.0.0.1:8787`, and a fresh `http.Client`.
+Defaults are `bee-cli`, `http://127.0.0.1:8787`, and a fresh `http.Client`.
 The default backend is CLI.
 
 ## Types
@@ -261,7 +261,7 @@ if result.RestartRequired {
 ### Context and cancellation
 
 Every method takes a `context.Context`. Cancellation stops the HTTP request or
-the child `bee-gui` process and returns the context error:
+the child `bee-cli` process and returns the context error:
 
 ```go
 ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
@@ -305,7 +305,7 @@ Malformed backend output is reported as the matching typed error
 
 - Update checking and installation are performed **by the selected backend**.
   The SDK never downloads artifacts itself. CLI mode runs
-  `bee-gui --check-update --json` / `--update --json`; API mode calls
+  `bee-cli --check-update --json` / `--update --json`; API mode calls
   `GET /v1/update` / `POST /v1/update`.
 - The backend queries `https://codewithbee.com/api/version/{bee|bee-cli|bee-api}`.
   CLI mode uses the `bee-cli` slug; API mode uses `bee-api`.
@@ -326,7 +326,7 @@ Malformed backend output is reported as the matching typed error
 
 Other limitations:
 
-- CLI mode is not a stable API: it parses the documented `bee-gui --json`
+- CLI mode is not a stable API: it parses the documented `bee-cli --json`
   payloads. Extra fields are ignored, but a frontend that removes documented
   fields can surface a typed parse error.
 - The CLI has no workspace IDs, so `Workspace.ID` falls back to the workspace
@@ -355,7 +355,7 @@ Package layout:
 | --- | --- |
 | `client.go` | public `Client`, options and backend selection |
 | `transport.go` | internal transport interface |
-| `cli.go` | `bee-gui` process transport and JSON/NDJSON parsing |
+| `cli.go` | `bee-cli` process transport and JSON/NDJSON parsing |
 | `api.go` | HTTP `/v1` transport |
 | `dto.go` | public data types and defaults |
 | `errors.go` | `APIError` and `CLIError` |

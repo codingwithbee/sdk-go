@@ -2,7 +2,7 @@ package bee
 
 // Values reported by VersionInfo.Backend.
 const (
-	// BackendCLI identifies a client using the bee-gui command line frontend.
+	// BackendCLI identifies a client using the bee-cli command line frontend.
 	BackendCLI = "cli"
 	// BackendAPI identifies a client using the Bee HTTP API.
 	BackendAPI = "api"
@@ -19,7 +19,7 @@ const (
 // Defaults used by NewClient, UseCli and UseApi.
 const (
 	// DefaultCLICommand is the command used when UseCli receives an empty name.
-	DefaultCLICommand = "bee-gui"
+	DefaultCLICommand = "bee-cli"
 	// DefaultAPIBaseURL is the HTTP API base URL used when UseApi receives an
 	// empty value.
 	DefaultAPIBaseURL = "http://127.0.0.1:8787"

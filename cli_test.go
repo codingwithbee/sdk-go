@@ -12,7 +12,7 @@ import (
 )
 
 func TestCLIVersionText(t *testing.T) {
-	command, logPath := newFakeCLI(t, `if [ "$1" = "--version" ]; then echo "bee-gui 0.5.0 (agent 0.2.0)"; fi`)
+	command, logPath := newFakeCLI(t, `if [ "$1" = "--version" ]; then echo "bee-cli 0.5.0 (agent 0.2.0)"; fi`)
 	client := NewClient(WithCLI(command))
 
 	info, err := client.Version(context.Background())
@@ -375,7 +375,7 @@ func TestCLIContextCancellation(t *testing.T) {
 
 func TestCLIUpdate(t *testing.T) {
 	command, logPath := newFakeCLI(t, `if [ "$1" = "--check-update" ]; then
-echo '{"type":"update_check","available":true,"frontend":"bee-cli","current_version":"0.5.0","latest_version":"0.6.0","current_agent_version":"0.2.0","latest_agent_version":"0.3.0","download_url":"https://example.test/bee-gui"}'
+echo '{"type":"update_check","available":true,"frontend":"bee-cli","current_version":"0.5.0","latest_version":"0.6.0","current_agent_version":"0.2.0","latest_agent_version":"0.3.0","download_url":"https://example.test/bee-cli"}'
 fi
 if [ "$1" = "--update" ]; then
 echo '{"type":"update_progress","phase":"downloading","received":10,"total":100}'
@@ -391,7 +391,7 @@ fi`)
 	if !info.Available || info.Frontend != FrontendCLI || info.LatestVersion != "0.6.0" || info.LatestAgentVersion != "0.3.0" {
 		t.Fatalf("UpdateInfo = %+v", info)
 	}
-	if info.DownloadURL != "https://example.test/bee-gui" {
+	if info.DownloadURL != "https://example.test/bee-cli" {
 		t.Fatalf("DownloadURL = %q", info.DownloadURL)
 	}
 	requireArgs(t, logPath, "--check-update", "--json")

@@ -569,3 +569,75 @@ func TestAPICheckUpdateCorrectsFalseAvailability(t *testing.T) {
 		t.Fatal("availability should be corrected when the latest version differs")
 	}
 }
+
+func TestAPIUsage(t *testing.T) {
+	server := newJSONServer(t, http.MethodGet, "/v1/usage", nil, http.StatusOK,
+		`{"tokens":150,"cost":0.01,"input_tokens":100,"output_tokens":50,"cached_input_tokens":2,"models":["fake/fake-model"],"days":[{"date":"2026-12-18","tokens":150,"cost":0.01,"input_tokens":100,"output_tokens":50,"cached_input_tokens":2,"models":{"fake/fake-model":{"tokens":150,"cost":0.01,"input_tokens":100,"output_tokens":50,"cached_input_tokens":2}}}]}`)
+	client := NewClient(WithAPI(server.URL))
+	usage, err := client.Usage(context.Background())
+	if err != nil {
+		t.Fatalf("Usage: %v", err)
+	}
+	if usage.Tokens != 150 || usage.InputTokens != 100 || len(usage.Days) != 1 {
+		t.Fatalf("usage = %+v", usage)
+	}
+	if usage.Days[0].Models["fake/fake-model"].OutputTokens != 50 {
+		t.Fatalf("models = %+v", usage.Days[0].Models)
+	}
+}
+
+func TestAPIImportConversation(t *testing.T) {
+	server := newJSONServer(t, http.MethodPost, "/v1/chats/c1/import",
+		map[string]any{"content_base64": "e30=", "format": "generic"},
+		http.StatusOK,
+		`{"chat_id":"c1","format":"generic","imported":2,"skipped":1}`)
+	client := NewClient(WithAPI(server.URL))
+	result, err := client.ImportConversation(context.Background(), "c1", []byte("{}"), "generic")
+	if err != nil {
+		t.Fatalf("ImportConversation: %v", err)
+	}
+	if result.ChatID != "c1" || result.Imported != 2 || result.Skipped != 1 {
+		t.Fatalf("result = %+v", result)
+	}
+}
+
+func TestAPICompactionModelSetAndReset(t *testing.T) {
+	var calls int
+	var serverURL string
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		calls++
+		if r.URL.Path != "/v1/settings/compaction-model" {
+			t.Errorf("path = %s", r.URL.Path)
+		}
+		w.Header().Set("Content-Type", "application/json")
+		switch r.Method {
+		case http.MethodPut:
+			var body map[string]any
+			if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
+				t.Errorf("decode body: %v", err)
+			}
+			if fmt.Sprint(body["provider"]) != "deepseek" || fmt.Sprint(body["model"]) != "deepseek-flash" {
+				t.Errorf("body = %#v", body)
+			}
+			_, _ = io.WriteString(w, `{"compaction_provider":"deepseek","compaction_model":"deepseek-flash"}`)
+		case http.MethodDelete:
+			_, _ = io.WriteString(w, `{"compaction_provider":"","compaction_model":""}`)
+		default:
+			t.Errorf("unexpected method %s", r.Method)
+		}
+	}))
+	t.Cleanup(server.Close)
+	serverURL = server.URL
+	client := NewClient(WithAPI(serverURL))
+	model, err := client.SetCompactionModel(context.Background(), "deepseek", "deepseek-flash")
+	if err != nil || model.Provider != "deepseek" || model.Model != "deepseek-flash" {
+		t.Fatalf("SetCompactionModel = %+v, %v", model, err)
+	}
+	reset, err := client.ResetCompactionModel(context.Background())
+	if err != nil || reset.Provider != "" || reset.Model != "" {
+		t.Fatalf("ResetCompactionModel = %+v, %v", reset, err)
+	}
+	if calls != 2 {
+		t.Fatalf("calls = %d", calls)
+	}
+}

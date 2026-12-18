@@ -502,3 +502,64 @@ fi`)
 		t.Fatal("availability should be corrected when the latest version differs")
 	}
 }
+
+func TestCLIUsageParsesSummary(t *testing.T) {
+	command, logPath := newFakeCLI(t, `if [ "$1" = "--usage" ]; then
+cat <<'JSON'
+{"type":"usage","tokens":150,"cost":0.01,"input_tokens":100,"output_tokens":50,"cached_input_tokens":2,"models":["fake/fake-model"],"days":[{"date":"2026-12-18","tokens":150,"cost":0.01,"input_tokens":100,"output_tokens":50,"cached_input_tokens":2,"models":{"fake/fake-model":{"tokens":150,"cost":0.01,"input_tokens":100,"output_tokens":50,"cached_input_tokens":2}}}]}
+JSON
+fi`)
+	client := NewClient(WithCLI(command))
+	usage, err := client.Usage(context.Background())
+	if err != nil {
+		t.Fatalf("Usage: %v", err)
+	}
+	if usage.Tokens != 150 || usage.InputTokens != 100 || usage.OutputTokens != 50 || usage.CachedInputTokens != 2 {
+		t.Fatalf("usage = %+v", usage)
+	}
+	if len(usage.Days) != 1 || usage.Days[0].Models["fake/fake-model"].InputTokens != 100 {
+		t.Fatalf("days = %+v", usage.Days)
+	}
+	requireArgs(t, logPath, "--usage", "--json")
+}
+
+func TestCLIImportConversationUsesTempFile(t *testing.T) {
+	command, logPath := newFakeCLI(t, `if [ "$1" = "--import-conversation" ]; then
+echo '{"type":"conversation_imported","chat_id":"c1","format":"generic","imported":2,"skipped":0}'
+fi`)
+	client := NewClient(WithCLI(command))
+	result, err := client.ImportConversation(context.Background(), "c1", []byte("{}"), "generic")
+	if err != nil {
+		t.Fatalf("ImportConversation: %v", err)
+	}
+	if result.ChatID != "c1" || result.Imported != 2 || result.Format != "generic" {
+		t.Fatalf("result = %+v", result)
+	}
+	args := strings.Split(readArgs(t, logPath)[0], " ")
+	if args[0] != "--import-conversation" || args[2] != "--chat" || args[3] != "c1" {
+		t.Fatalf("args = %v", args)
+	}
+	if _, err := os.Stat(args[1]); !os.IsNotExist(err) {
+		t.Fatalf("temporary import file still exists: %s", args[1])
+	}
+}
+
+func TestCLICompactionModelSetAndReset(t *testing.T) {
+	command, logPath := newFakeCLI(t, `if [ "$1" = "--set-compaction-model" ]; then
+echo '{"type":"compaction_model_updated","provider":"deepseek","model":"deepseek-flash"}'
+fi
+if [ "$1" = "--reset-compaction-model" ]; then
+echo '{"type":"compaction_model_reset","provider":"","model":""}'
+fi`)
+	client := NewClient(WithCLI(command))
+	model, err := client.SetCompactionModel(context.Background(), "deepseek", "deepseek-flash")
+	if err != nil || model.Provider != "deepseek" || model.Model != "deepseek-flash" {
+		t.Fatalf("SetCompactionModel = %+v, %v", model, err)
+	}
+	requireArgs(t, logPath, "--set-compaction-model", "deepseek:deepseek-flash", "--json")
+	reset, err := client.ResetCompactionModel(context.Background())
+	if err != nil || reset.Provider != "" || reset.Model != "" {
+		t.Fatalf("ResetCompactionModel = %+v, %v", reset, err)
+	}
+	requireArgs(t, logPath, "--reset-compaction-model", "--json")
+}

@@ -5,6 +5,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"os"
 	"os/exec"
 	"regexp"
 	"strings"
@@ -395,6 +396,80 @@ func (t *cliTransport) StreamMessage(ctx context.Context, chatID, prompt string,
 		}
 	}
 	return nil
+}
+
+// ImportConversation writes the export to a temporary file and runs
+// `--import-conversation <file> --chat <chatID> --conversation-format <format>`.
+func (t *cliTransport) ImportConversation(ctx context.Context, chatID string, content []byte, format string) (ConversationImportResult, error) {
+	chatID = strings.TrimSpace(chatID)
+	if chatID == "" {
+		return ConversationImportResult{}, t.usageError("chat id is required")
+	}
+	format = strings.TrimSpace(format)
+	if format == "" {
+		format = "auto"
+	}
+	file, err := os.CreateTemp("", "bee-import-*")
+	if err != nil {
+		return ConversationImportResult{}, &CLIError{Command: t.command, ExitCode: -1, Message: err.Error(), Cause: err}
+	}
+	path := file.Name()
+	defer os.Remove(path)
+	if _, err := file.Write(content); err != nil {
+		_ = file.Close()
+		return ConversationImportResult{}, &CLIError{Command: t.command, ExitCode: -1, Message: err.Error(), Cause: err}
+	}
+	if err := file.Close(); err != nil {
+		return ConversationImportResult{}, &CLIError{Command: t.command, ExitCode: -1, Message: err.Error(), Cause: err}
+	}
+	payload, err := t.runJSON(ctx, "--import-conversation", path, "--chat", chatID, "--conversation-format", format)
+	if err != nil {
+		return ConversationImportResult{}, err
+	}
+	result := importResultFromMap(payload)
+	if result.ChatID == "" {
+		result.ChatID = chatID
+	}
+	return result, nil
+}
+
+// Usage runs `--usage --json`.
+func (t *cliTransport) Usage(ctx context.Context) (UsageSummary, error) {
+	payload, err := t.runJSON(ctx, "--usage")
+	if err != nil {
+		return UsageSummary{}, err
+	}
+	return usageFromMap(payload), nil
+}
+
+// SetCompactionModel runs `--set-compaction-model provider:model --json`.
+func (t *cliTransport) SetCompactionModel(ctx context.Context, provider, model string) (CompactionModel, error) {
+	provider = strings.TrimSpace(provider)
+	model = strings.TrimSpace(model)
+	if provider == "" || model == "" {
+		return CompactionModel{}, t.usageError("compaction provider and model are required")
+	}
+	payload, err := t.runJSON(ctx, "--set-compaction-model", provider+":"+model)
+	if err != nil {
+		return CompactionModel{}, err
+	}
+	result := compactionModelFromMap(payload)
+	if result.Provider == "" {
+		result.Provider = provider
+	}
+	if result.Model == "" {
+		result.Model = model
+	}
+	return result, nil
+}
+
+// ResetCompactionModel runs `--reset-compaction-model --json`.
+func (t *cliTransport) ResetCompactionModel(ctx context.Context) (CompactionModel, error) {
+	payload, err := t.runJSON(ctx, "--reset-compaction-model")
+	if err != nil {
+		return CompactionModel{}, err
+	}
+	return compactionModelFromMap(payload), nil
 }
 
 // CheckUpdate runs `--check-update --json`.

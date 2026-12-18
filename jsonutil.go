@@ -267,3 +267,102 @@ func updateAvailability(payload map[string]any, info UpdateInfo) bool {
 	}
 	return available
 }
+
+// number returns the first numeric value among keys.
+func number(m map[string]any, keys ...string) float64 {
+	if m == nil {
+		return 0
+	}
+	for _, key := range keys {
+		value, ok := m[key]
+		if !ok || value == nil {
+			continue
+		}
+		switch typed := value.(type) {
+		case json.Number:
+			if parsed, err := typed.Float64(); err == nil {
+				return parsed
+			}
+		case float64:
+			return typed
+		case int64:
+			return float64(typed)
+		case int:
+			return float64(typed)
+		case string:
+			if parsed, err := strconv.ParseFloat(strings.TrimSpace(typed), 64); err == nil {
+				return parsed
+			}
+		}
+	}
+	return 0
+}
+
+func usageModelFromMap(entry map[string]any) UsageModel {
+	return UsageModel{
+		Tokens:            intOrZero(entry, "tokens"),
+		Cost:              number(entry, "cost"),
+		InputTokens:       intOrZero(entry, "input_tokens"),
+		OutputTokens:      intOrZero(entry, "output_tokens"),
+		CachedInputTokens: intOrZero(entry, "cached_input_tokens"),
+	}
+}
+
+func intOrZero(entry map[string]any, key string) int64 {
+	value, _ := integer(entry, key)
+	return value
+}
+
+func usageFromMap(payload map[string]any) UsageSummary {
+	summary := UsageSummary{
+		Tokens:            intOrZero(payload, "tokens"),
+		Cost:              number(payload, "cost"),
+		InputTokens:       intOrZero(payload, "input_tokens"),
+		OutputTokens:      intOrZero(payload, "output_tokens"),
+		CachedInputTokens: intOrZero(payload, "cached_input_tokens"),
+		Models:            stringsAt(payload, "models"),
+		Days:              []UsageDay{},
+	}
+	if summary.Models == nil {
+		summary.Models = []string{}
+	}
+	for _, dayEntry := range objectsAt(payload, "days") {
+		day := UsageDay{
+			Date:              str(dayEntry, "date"),
+			Tokens:            intOrZero(dayEntry, "tokens"),
+			Cost:              number(dayEntry, "cost"),
+			InputTokens:       intOrZero(dayEntry, "input_tokens"),
+			OutputTokens:      intOrZero(dayEntry, "output_tokens"),
+			CachedInputTokens: intOrZero(dayEntry, "cached_input_tokens"),
+			Models:            map[string]UsageModel{},
+		}
+		if models, ok := objectAt(dayEntry, "models"); ok {
+			for name, raw := range models {
+				if entry, ok := object(raw); ok {
+					day.Models[name] = usageModelFromMap(entry)
+				}
+			}
+		}
+		summary.Days = append(summary.Days, day)
+	}
+	return summary
+}
+
+func importResultFromMap(payload map[string]any) ConversationImportResult {
+	return ConversationImportResult{
+		ChatID:   str(payload, "chat_id"),
+		Format:   str(payload, "format"),
+		Imported: intOrZero(payload, "imported"),
+		Skipped:  intOrZero(payload, "skipped"),
+	}
+}
+
+func compactionModelFromMap(payload map[string]any) CompactionModel {
+	if nested, ok := objectAt(payload, "settings"); ok {
+		payload = nested
+	}
+	return CompactionModel{
+		Provider: str(payload, "compaction_provider", "provider"),
+		Model:    str(payload, "compaction_model", "model"),
+	}
+}

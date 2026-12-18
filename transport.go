@@ -18,6 +18,10 @@ type transport interface {
 
 	SendMessage(ctx context.Context, chatID, prompt string, options MessageOptions) (MessageResult, error)
 	StreamMessage(ctx context.Context, chatID, prompt string, onEvent func(StreamEvent)) error
+	ImportConversation(ctx context.Context, chatID string, content []byte, format string) (ConversationImportResult, error)
+	Usage(ctx context.Context) (UsageSummary, error)
+	SetCompactionModel(ctx context.Context, provider, model string) (CompactionModel, error)
+	ResetCompactionModel(ctx context.Context) (CompactionModel, error)
 
 	CheckUpdate(ctx context.Context) (UpdateInfo, error)
 	Update(ctx context.Context, onProgress func(UpdateProgress)) (UpdateResult, error)

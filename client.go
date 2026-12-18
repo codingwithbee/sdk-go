@@ -179,6 +179,28 @@ func (c *Client) StreamMessage(ctx context.Context, chatID, prompt string, onEve
 	return c.currentTransport().StreamMessage(nonNilContext(ctx), chatID, prompt, onEvent)
 }
 
+// ImportConversation appends a conversation export to an existing chat. The
+// content may be UTF-8 JSON/JSONL or compressed bytes; the backend detects the
+// format unless format is explicit.
+func (c *Client) ImportConversation(ctx context.Context, chatID string, content []byte, format string) (ConversationImportResult, error) {
+	return c.currentTransport().ImportConversation(nonNilContext(ctx), chatID, content, format)
+}
+
+// Usage returns the shared daily token/cost usage ledger.
+func (c *Client) Usage(ctx context.Context) (UsageSummary, error) {
+	return c.currentTransport().Usage(nonNilContext(ctx))
+}
+
+// SetCompactionModel selects a dedicated provider/model for compaction.
+func (c *Client) SetCompactionModel(ctx context.Context, provider, model string) (CompactionModel, error) {
+	return c.currentTransport().SetCompactionModel(nonNilContext(ctx), provider, model)
+}
+
+// ResetCompactionModel makes compaction use the active conversation model.
+func (c *Client) ResetCompactionModel(ctx context.Context) (CompactionModel, error) {
+	return c.currentTransport().ResetCompactionModel(nonNilContext(ctx))
+}
+
 // CheckUpdate asks the selected backend whether a newer frontend or agent
 // release is published. The backend is the only component that contacts the
 // distribution service.

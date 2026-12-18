@@ -3,6 +3,7 @@ package bee
 import (
 	"bytes"
 	"context"
+	"encoding/base64"
 	"encoding/json"
 	"fmt"
 	"io"
@@ -287,6 +288,66 @@ func (t *apiTransport) StreamMessage(ctx context.Context, chatID, prompt string,
 		}
 	}
 	return nil
+}
+
+// ImportConversation calls POST /v1/chats/{chatID}/import.
+func (t *apiTransport) ImportConversation(ctx context.Context, chatID string, content []byte, format string) (ConversationImportResult, error) {
+	chatID = strings.TrimSpace(chatID)
+	if chatID == "" {
+		return ConversationImportResult{}, &APIError{Code: "invalid_argument", Message: "chat id is required"}
+	}
+	format = strings.TrimSpace(format)
+	if format == "" {
+		format = "auto"
+	}
+	body := map[string]any{
+		"content_base64": base64.StdEncoding.EncodeToString(content),
+		"format":         format,
+	}
+	payload, err := t.doJSON(ctx, http.MethodPost, "/chats/"+url.PathEscape(chatID)+"/import", nil, body)
+	if err != nil {
+		return ConversationImportResult{}, err
+	}
+	result := importResultFromMap(payload)
+	if result.ChatID == "" {
+		result.ChatID = chatID
+	}
+	return result, nil
+}
+
+// Usage calls GET /v1/usage.
+func (t *apiTransport) Usage(ctx context.Context) (UsageSummary, error) {
+	payload, err := t.doJSON(ctx, http.MethodGet, "/usage", nil, nil)
+	if err != nil {
+		return UsageSummary{}, err
+	}
+	return usageFromMap(payload), nil
+}
+
+// SetCompactionModel calls PUT /v1/settings/compaction-model.
+func (t *apiTransport) SetCompactionModel(ctx context.Context, provider, model string) (CompactionModel, error) {
+	provider = strings.TrimSpace(provider)
+	model = strings.TrimSpace(model)
+	if provider == "" || model == "" {
+		return CompactionModel{}, &APIError{Code: "invalid_argument", Message: "compaction provider and model are required"}
+	}
+	payload, err := t.doJSON(ctx, http.MethodPut, "/settings/compaction-model", nil, map[string]any{
+		"provider": provider,
+		"model":    model,
+	})
+	if err != nil {
+		return CompactionModel{}, err
+	}
+	return compactionModelFromMap(payload), nil
+}
+
+// ResetCompactionModel calls DELETE /v1/settings/compaction-model.
+func (t *apiTransport) ResetCompactionModel(ctx context.Context) (CompactionModel, error) {
+	payload, err := t.doJSON(ctx, http.MethodDelete, "/settings/compaction-model", nil, nil)
+	if err != nil {
+		return CompactionModel{}, err
+	}
+	return compactionModelFromMap(payload), nil
 }
 
 // CheckUpdate calls GET /v1/update.

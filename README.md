@@ -114,6 +114,11 @@ func (c *Client) DeleteChat(ctx context.Context, chatID string) error
 func (c *Client) SendMessage(ctx context.Context, chatID, prompt string, options MessageOptions) (MessageResult, error)
 func (c *Client) StreamMessage(ctx context.Context, chatID, prompt string, onEvent func(StreamEvent)) error
 
+func (c *Client) ImportConversation(ctx context.Context, chatID string, content []byte, format string) (ConversationImportResult, error)
+func (c *Client) Usage(ctx context.Context) (UsageSummary, error)
+func (c *Client) SetCompactionModel(ctx context.Context, provider, model string) (CompactionModel, error)
+func (c *Client) ResetCompactionModel(ctx context.Context) (CompactionModel, error)
+
 func (c *Client) CheckUpdate(ctx context.Context) (UpdateInfo, error)
 func (c *Client) Update(ctx context.Context, onProgress func(UpdateProgress)) (UpdateResult, error)
 ```
@@ -141,6 +146,10 @@ Backend mapping:
 | `DeleteChat` | `--delete-chat <id> --json` | `DELETE /v1/chats/{id}` |
 | `SendMessage` | `--prompt ... --chat ... --json` | `POST /v1/chats/{id}/messages` |
 | `StreamMessage` | same, NDJSON | `POST /v1/chats/{id}/messages/stream` |
+| `ImportConversation` | `--import-conversation <temp file> --chat ... --conversation-format ... --json` | `POST /v1/chats/{id}/import` `{content_base64,format}` |
+| `Usage` | `--usage --json` | `GET /v1/usage` |
+| `SetCompactionModel` | `--set-compaction-model provider:model --json` | `PUT /v1/settings/compaction-model` |
+| `ResetCompactionModel` | `--reset-compaction-model --json` | `DELETE /v1/settings/compaction-model` |
 | `CheckUpdate` | `--check-update --json` | `GET /v1/update` |
 | `Update` | `--update --json` | `POST /v1/update` |
 
@@ -160,6 +169,11 @@ The default backend is CLI.
 | `UpdateInfo` | `Available`, `Frontend`, `CurrentVersion`, `LatestVersion`, `CurrentAgentVersion`, `LatestAgentVersion`, `DownloadURL` |
 | `UpdateProgress` | `Phase`, `Received`, `Total` |
 | `UpdateResult` | `Updated`, `RestartRequired`, `Version`, `Message` |
+| `ConversationImportResult` | `ChatID`, `Format`, `Imported`, `Skipped` |
+| `CompactionModel` | `Provider`, `Model` |
+| `UsageModel` | `Tokens`, `Cost`, `InputTokens`, `OutputTokens`, `CachedInputTokens` |
+| `UsageDay` | `Date`, totals, `Models` (`map[string]UsageModel`) |
+| `UsageSummary` | `Tokens`, `Cost`, `InputTokens`, `OutputTokens`, `CachedInputTokens`, `Models`, `Days` |
 
 `VersionInfo.Backend` is `"cli"` or `"api"`. The CLI reports frontend
 `"bee-cli"` and the API reports `"bee-api"`.

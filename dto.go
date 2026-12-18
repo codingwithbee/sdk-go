@@ -140,3 +140,54 @@ type UpdateResult struct {
 	// Message is an optional human-readable detail from the backend.
 	Message string `json:"message,omitempty"`
 }
+
+// ConversationImportResult reports how a conversation export was imported.
+type ConversationImportResult struct {
+	// ChatID is the conversation that received the messages.
+	ChatID string `json:"chat_id"`
+	// Format is the detected export format.
+	Format string `json:"format"`
+	// Imported is the number of messages accepted.
+	Imported int64 `json:"imported"`
+	// Skipped is the number of messages or events ignored.
+	Skipped int64 `json:"skipped"`
+}
+
+// CompactionModel is the provider/model selected for conversation compaction.
+type CompactionModel struct {
+	// Provider is the provider id; empty means use the active model.
+	Provider string `json:"provider"`
+	// Model is the model id; empty means use the active model.
+	Model string `json:"model"`
+}
+
+// UsageModel is one model's usage for a day.
+type UsageModel struct {
+	Tokens            int64   `json:"tokens"`
+	Cost              float64 `json:"cost"`
+	InputTokens       int64   `json:"input_tokens"`
+	OutputTokens      int64   `json:"output_tokens"`
+	CachedInputTokens int64   `json:"cached_input_tokens"`
+}
+
+// UsageDay is one day of the usage ledger.
+type UsageDay struct {
+	Date              string                `json:"date"`
+	Tokens            int64                 `json:"tokens"`
+	Cost              float64               `json:"cost"`
+	InputTokens       int64                 `json:"input_tokens"`
+	OutputTokens      int64                 `json:"output_tokens"`
+	CachedInputTokens int64                 `json:"cached_input_tokens"`
+	Models            map[string]UsageModel `json:"models"`
+}
+
+// UsageSummary is the shared usage ledger returned by both backends.
+type UsageSummary struct {
+	Tokens            int64      `json:"tokens"`
+	Cost              float64    `json:"cost"`
+	InputTokens       int64      `json:"input_tokens"`
+	OutputTokens      int64      `json:"output_tokens"`
+	CachedInputTokens int64      `json:"cached_input_tokens"`
+	Models            []string   `json:"models"`
+	Days              []UsageDay `json:"days"`
+}

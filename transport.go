@@ -23,6 +23,12 @@ type transport interface {
 	SetCompactionModel(ctx context.Context, provider, model string) (CompactionModel, error)
 	ResetCompactionModel(ctx context.Context) (CompactionModel, error)
 
+	ListPrompts(ctx context.Context) ([]PromptSummary, error)
+	GetPrompt(ctx context.Context, key string) (Prompt, error)
+	CreatePrompt(ctx context.Context, key, prompt, label string) (Prompt, error)
+	UpdatePrompt(ctx context.Context, key, prompt, label string) (Prompt, error)
+	DeletePrompt(ctx context.Context, key string) error
+
 	CheckUpdate(ctx context.Context) (UpdateInfo, error)
 	Update(ctx context.Context, onProgress func(UpdateProgress)) (UpdateResult, error)
 }

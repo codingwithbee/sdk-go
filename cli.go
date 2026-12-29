@@ -472,6 +472,90 @@ func (t *cliTransport) ResetCompactionModel(ctx context.Context) (CompactionMode
 	return compactionModelFromMap(payload), nil
 }
 
+// ListPrompts runs `--list-prompts --json` and parses the prompt summaries.
+func (t *cliTransport) ListPrompts(ctx context.Context) ([]PromptSummary, error) {
+	payload, err := t.runJSON(ctx, "--list-prompts")
+	if err != nil {
+		return nil, err
+	}
+	entries := anyObjectsAt(payload, "prompts")
+	prompts := make([]PromptSummary, 0, len(entries))
+	for _, entry := range entries {
+		prompts = append(prompts, promptSummaryFromMap(entry))
+	}
+	return prompts, nil
+}
+
+// GetPrompt runs `--get-prompt <key> --json`.
+func (t *cliTransport) GetPrompt(ctx context.Context, key string) (Prompt, error) {
+	key = strings.TrimSpace(key)
+	if key == "" {
+		return Prompt{}, t.usageError("prompt key is required")
+	}
+	payload, err := t.runJSON(ctx, "--get-prompt", key)
+	if err != nil {
+		return Prompt{}, err
+	}
+	prompt := promptFromMap(payload)
+	if prompt.Key == "" {
+		prompt.Key = key
+	}
+	return prompt, nil
+}
+
+// CreatePrompt runs `--create-prompt <key> --prompt-text <prompt>` with an
+// optional `--prompt-label <label>`.
+func (t *cliTransport) CreatePrompt(ctx context.Context, key, prompt, label string) (Prompt, error) {
+	key = strings.TrimSpace(key)
+	if key == "" {
+		return Prompt{}, t.usageError("prompt key is required")
+	}
+	args := []string{"--create-prompt", key, "--prompt-text", prompt}
+	if label != "" {
+		args = append(args, "--prompt-label", label)
+	}
+	payload, err := t.runJSON(ctx, args...)
+	if err != nil {
+		return Prompt{}, err
+	}
+	created := promptFromMap(payload)
+	if created.Key == "" {
+		created.Key = key
+	}
+	return created, nil
+}
+
+// UpdatePrompt runs `--update-prompt <key> --prompt-text <prompt>` with an
+// optional `--prompt-label <label>`.
+func (t *cliTransport) UpdatePrompt(ctx context.Context, key, prompt, label string) (Prompt, error) {
+	key = strings.TrimSpace(key)
+	if key == "" {
+		return Prompt{}, t.usageError("prompt key is required")
+	}
+	args := []string{"--update-prompt", key, "--prompt-text", prompt}
+	if label != "" {
+		args = append(args, "--prompt-label", label)
+	}
+	payload, err := t.runJSON(ctx, args...)
+	if err != nil {
+		return Prompt{}, err
+	}
+	updated := promptFromMap(payload)
+	if updated.Key == "" {
+		updated.Key = key
+	}
+	return updated, nil
+}
+
+// DeletePrompt runs `--delete-prompt <key> --json`.
+func (t *cliTransport) DeletePrompt(ctx context.Context, key string) error {
+	key = strings.TrimSpace(key)
+	if key == "" {
+		return t.usageError("prompt key is required")
+	}
+	return t.runOK(ctx, "--delete-prompt", key)
+}
+
 // CheckUpdate runs `--check-update --json`.
 func (t *cliTransport) CheckUpdate(ctx context.Context) (UpdateInfo, error) {
 	payload, err := t.runJSON(ctx, "--check-update")

@@ -563,3 +563,191 @@ fi`)
 	}
 	requireArgs(t, logPath, "--reset-compaction-model", "--json")
 }
+
+func TestCLIListPrompts(t *testing.T) {
+	command, logPath := newFakeCLI(t, `if [ "$1" = "--list-prompts" ]; then
+cat <<'JSON'
+{"type":"prompts","prompts":[{"key":"system","label":"System","is_protected":true,"builtin":true,"updated_at":"2026-12-18T10:00:00Z"},{"key":"custom","label":"Custom","is_protected":false,"builtin":false,"updated_at":"2026-12-19T11:30:00Z"}]}
+JSON
+fi`)
+	client := NewClient(WithCLI(command))
+
+	prompts, err := client.ListPrompts(context.Background())
+	if err != nil {
+		t.Fatalf("ListPrompts: %v", err)
+	}
+	if len(prompts) != 2 {
+		t.Fatalf("prompts = %+v", prompts)
+	}
+	want := PromptSummary{
+		Key:         "system",
+		Label:       "System",
+		IsProtected: true,
+		Builtin:     true,
+		UpdatedAt:   "2026-12-18T10:00:00Z",
+	}
+	if prompts[0] != want {
+		t.Fatalf("prompts[0] = %+v, want %+v", prompts[0], want)
+	}
+	if prompts[1].Key != "custom" || prompts[1].IsProtected || prompts[1].Builtin {
+		t.Fatalf("prompts[1] = %+v", prompts[1])
+	}
+	requireArgs(t, logPath, "--list-prompts", "--json")
+}
+
+func TestCLIGetPrompt(t *testing.T) {
+	command, logPath := newFakeCLI(t, `if [ "$1" = "--get-prompt" ]; then
+echo '{"type":"prompt","key":"custom","label":"Custom","prompt":"Be helpful.","is_protected":false,"builtin":false,"updated_at":"2026-12-19T11:30:00Z"}'
+fi`)
+	client := NewClient(WithCLI(command))
+
+	prompt, err := client.GetPrompt(context.Background(), "custom")
+	if err != nil {
+		t.Fatalf("GetPrompt: %v", err)
+	}
+	want := Prompt{
+		Key:         "custom",
+		Label:       "Custom",
+		Prompt:      "Be helpful.",
+		IsProtected: false,
+		Builtin:     false,
+		UpdatedAt:   "2026-12-19T11:30:00Z",
+	}
+	if prompt != want {
+		t.Fatalf("prompt = %+v, want %+v", prompt, want)
+	}
+	requireArgs(t, logPath, "--get-prompt", "custom", "--json")
+}
+
+func TestCLICreatePromptArgsAndParsing(t *testing.T) {
+	command, logPath := newFakeCLI(t, `if [ "$1" = "--create-prompt" ]; then
+echo '{"type":"prompt","key":"custom","label":"Custom","prompt":"Be helpful.","is_protected":false,"builtin":false,"updated_at":"2026-12-19T11:30:00Z"}'
+fi`)
+	client := NewClient(WithCLI(command))
+
+	prompt, err := client.CreatePrompt(context.Background(), "custom", "Be helpful.", "Custom")
+	if err != nil {
+		t.Fatalf("CreatePrompt: %v", err)
+	}
+	if prompt.Key != "custom" || prompt.Label != "Custom" || prompt.Prompt != "Be helpful." {
+		t.Fatalf("prompt = %+v", prompt)
+	}
+	requireArgs(t, logPath, "--create-prompt", "custom", "--prompt-text", "Be helpful.", "--prompt-label", "Custom", "--json")
+}
+
+func TestCLICreatePromptOmitsEmptyLabel(t *testing.T) {
+	command, logPath := newFakeCLI(t, `if [ "$1" = "--create-prompt" ]; then
+echo '{"type":"prompt","key":"custom","label":"","prompt":"Be helpful.","is_protected":false,"builtin":false,"updated_at":"2026-12-19T11:30:00Z"}'
+fi`)
+	client := NewClient(WithCLI(command))
+
+	if _, err := client.CreatePrompt(context.Background(), "custom", "Be helpful.", ""); err != nil {
+		t.Fatalf("CreatePrompt: %v", err)
+	}
+	requireArgs(t, logPath, "--create-prompt", "custom", "--prompt-text", "Be helpful.", "--json")
+}
+
+func TestCLIUpdatePromptArgsAndParsing(t *testing.T) {
+	command, logPath := newFakeCLI(t, `if [ "$1" = "--update-prompt" ]; then
+echo '{"type":"prompt","key":"custom","label":"Concise","prompt":"Be concise.","is_protected":false,"builtin":false,"updated_at":"2026-12-20T09:00:00Z"}'
+fi`)
+	client := NewClient(WithCLI(command))
+
+	prompt, err := client.UpdatePrompt(context.Background(), "custom", "Be concise.", "Concise")
+	if err != nil {
+		t.Fatalf("UpdatePrompt: %v", err)
+	}
+	if prompt.Key != "custom" || prompt.Label != "Concise" || prompt.Prompt != "Be concise." {
+		t.Fatalf("prompt = %+v", prompt)
+	}
+	requireArgs(t, logPath, "--update-prompt", "custom", "--prompt-text", "Be concise.", "--prompt-label", "Concise", "--json")
+}
+
+func TestCLIUpdatePromptOmitsEmptyLabel(t *testing.T) {
+	command, logPath := newFakeCLI(t, `if [ "$1" = "--update-prompt" ]; then
+echo '{"type":"prompt","key":"custom","label":"Custom","prompt":"Be concise.","is_protected":false,"builtin":false,"updated_at":"2026-12-20T09:00:00Z"}'
+fi`)
+	client := NewClient(WithCLI(command))
+
+	updated, err := client.UpdatePrompt(context.Background(), "custom", "Be concise.", "")
+	if err != nil {
+		t.Fatalf("UpdatePrompt: %v", err)
+	}
+	if updated.Label != "Custom" {
+		t.Fatalf("label = %q, want preserved existing label", updated.Label)
+	}
+	requireArgs(t, logPath, "--update-prompt", "custom", "--prompt-text", "Be concise.", "--json")
+}
+
+func TestCLIDeletePrompt(t *testing.T) {
+	command, logPath := newFakeCLI(t, `if [ "$1" = "--delete-prompt" ]; then
+echo '{"type":"prompt_deleted","key":"custom"}'
+fi`)
+	client := NewClient(WithCLI(command))
+
+	if err := client.DeletePrompt(context.Background(), "custom"); err != nil {
+		t.Fatalf("DeletePrompt: %v", err)
+	}
+	requireArgs(t, logPath, "--delete-prompt", "custom", "--json")
+}
+
+func TestCLIPromptProtectedError(t *testing.T) {
+	command, _ := newFakeCLI(t, `if [ "$1" = "--update-prompt" ]; then
+echo '{"type":"error","message":"Prompt system is protected"}'
+exit 1
+fi`)
+	client := NewClient(WithCLI(command))
+
+	_, err := client.UpdatePrompt(context.Background(), "system", "Changed", "")
+	var cliErr *CLIError
+	if !errors.As(err, &cliErr) {
+		t.Fatalf("error = %T %v, want *CLIError", err, err)
+	}
+	if cliErr.ExitCode != 1 || cliErr.Message != "Prompt system is protected" {
+		t.Fatalf("CLIError = %+v", cliErr)
+	}
+}
+
+func TestCLIDeletePromptProtectedError(t *testing.T) {
+	command, _ := newFakeCLI(t, `if [ "$1" = "--delete-prompt" ]; then
+echo '{"type":"error","message":"Built-in prompts cannot be deleted"}'
+exit 1
+fi`)
+	client := NewClient(WithCLI(command))
+
+	err := client.DeletePrompt(context.Background(), "system")
+	var cliErr *CLIError
+	if !errors.As(err, &cliErr) {
+		t.Fatalf("error = %T %v, want *CLIError", err, err)
+	}
+	if cliErr.ExitCode != 1 || cliErr.Message != "Built-in prompts cannot be deleted" {
+		t.Fatalf("CLIError = %+v", cliErr)
+	}
+}
+
+func TestCLIPromptRequiresKey(t *testing.T) {
+	command, logPath := newFakeCLI(t, `echo '{"type":"prompt"}'`)
+	client := NewClient(WithCLI(command))
+	calls := []struct {
+		name string
+		call func() error
+	}{
+		{"get", func() error { _, err := client.GetPrompt(context.Background(), " "); return err }},
+		{"create", func() error { _, err := client.CreatePrompt(context.Background(), "", "body", ""); return err }},
+		{"update", func() error { _, err := client.UpdatePrompt(context.Background(), "", "body", ""); return err }},
+		{"delete", func() error { return client.DeletePrompt(context.Background(), " ") }},
+	}
+	for _, test := range calls {
+		err := test.call()
+		var cliErr *CLIError
+		if !errors.As(err, &cliErr) {
+			t.Fatalf("%s: error = %T %v, want *CLIError", test.name, err, err)
+		}
+		if cliErr.ExitCode != -1 || !strings.Contains(cliErr.Message, "prompt key") {
+			t.Fatalf("%s: CLIError = %+v", test.name, cliErr)
+		}
+	}
+	if len(readArgs(t, logPath)) != 0 {
+		t.Fatal("CLI should not run when validation fails")
+	}
+}

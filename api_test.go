@@ -641,3 +641,243 @@ func TestAPICompactionModelSetAndReset(t *testing.T) {
 		t.Fatalf("calls = %d", calls)
 	}
 }
+
+func TestAPIListPrompts(t *testing.T) {
+	server := newJSONServer(t, http.MethodGet, "/v1/prompts", nil, http.StatusOK,
+		`{"prompts":[{"key":"system","label":"System","is_protected":true,"builtin":true,"updated_at":"2026-12-18T10:00:00Z"},{"key":"custom","label":"Custom","is_protected":false,"builtin":false,"updated_at":"2026-12-19T11:30:00Z"}]}`)
+	client := NewClient(WithAPI(server.URL))
+
+	prompts, err := client.ListPrompts(context.Background())
+	if err != nil {
+		t.Fatalf("ListPrompts: %v", err)
+	}
+	if len(prompts) != 2 {
+		t.Fatalf("prompts = %+v", prompts)
+	}
+	want := PromptSummary{
+		Key:         "system",
+		Label:       "System",
+		IsProtected: true,
+		Builtin:     true,
+		UpdatedAt:   "2026-12-18T10:00:00Z",
+	}
+	if prompts[0] != want {
+		t.Fatalf("prompts[0] = %+v, want %+v", prompts[0], want)
+	}
+	if prompts[1].Key != "custom" || prompts[1].IsProtected || prompts[1].Builtin {
+		t.Fatalf("prompts[1] = %+v", prompts[1])
+	}
+}
+
+func TestAPIGetPrompt(t *testing.T) {
+	server := newJSONServer(t, http.MethodGet, "/v1/prompts/custom", nil, http.StatusOK,
+		`{"key":"custom","label":"Custom","prompt":"Be helpful.","is_protected":false,"builtin":false,"updated_at":"2026-12-19T11:30:00Z"}`)
+	client := NewClient(WithAPI(server.URL))
+
+	prompt, err := client.GetPrompt(context.Background(), "custom")
+	if err != nil {
+		t.Fatalf("GetPrompt: %v", err)
+	}
+	want := Prompt{
+		Key:         "custom",
+		Label:       "Custom",
+		Prompt:      "Be helpful.",
+		IsProtected: false,
+		Builtin:     false,
+		UpdatedAt:   "2026-12-19T11:30:00Z",
+	}
+	if prompt != want {
+		t.Fatalf("prompt = %+v, want %+v", prompt, want)
+	}
+}
+
+func TestAPICreatePrompt(t *testing.T) {
+	server := newJSONServer(t, http.MethodPost, "/v1/prompts",
+		map[string]any{"key": "custom", "prompt": "Be helpful.", "label": "Custom"},
+		http.StatusCreated,
+		`{"key":"custom","label":"Custom","prompt":"Be helpful.","is_protected":false,"builtin":false,"updated_at":"2026-12-19T11:30:00Z"}`)
+	client := NewClient(WithAPI(server.URL))
+
+	prompt, err := client.CreatePrompt(context.Background(), "custom", "Be helpful.", "Custom")
+	if err != nil {
+		t.Fatalf("CreatePrompt: %v", err)
+	}
+	if prompt.Key != "custom" || prompt.Label != "Custom" || prompt.Prompt != "Be helpful." {
+		t.Fatalf("prompt = %+v", prompt)
+	}
+	if prompt.IsProtected || prompt.Builtin {
+		t.Fatalf("created prompt must not be protected or built-in: %+v", prompt)
+	}
+}
+
+func TestAPICreatePromptOmitsEmptyLabel(t *testing.T) {
+	var body map[string]any
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.Method != http.MethodPost || r.URL.Path != "/v1/prompts" {
+			t.Errorf("%s %s", r.Method, r.URL.Path)
+		}
+		_ = json.NewDecoder(r.Body).Decode(&body)
+		w.Header().Set("Content-Type", "application/json")
+		w.WriteHeader(http.StatusCreated)
+		_, _ = io.WriteString(w, `{"key":"custom","label":"","prompt":"Be helpful.","is_protected":false,"builtin":false,"updated_at":"2026-12-19T11:30:00Z"}`)
+	}))
+	defer server.Close()
+	client := NewClient(WithAPI(server.URL))
+
+	prompt, err := client.CreatePrompt(context.Background(), "custom", "Be helpful.", "")
+	if err != nil {
+		t.Fatalf("CreatePrompt: %v", err)
+	}
+	if _, present := body["label"]; present {
+		t.Fatalf("empty label should be omitted: %#v", body)
+	}
+	if body["key"] != "custom" || body["prompt"] != "Be helpful." {
+		t.Fatalf("body = %#v", body)
+	}
+	if prompt.Key != "custom" || prompt.Prompt != "Be helpful." {
+		t.Fatalf("prompt = %+v", prompt)
+	}
+}
+
+func TestAPIUpdatePrompt(t *testing.T) {
+	server := newJSONServer(t, http.MethodPut, "/v1/prompts/custom",
+		map[string]any{"prompt": "Be concise.", "label": "Concise"},
+		http.StatusOK,
+		`{"key":"custom","label":"Concise","prompt":"Be concise.","is_protected":false,"builtin":false,"updated_at":"2026-12-20T09:00:00Z"}`)
+	client := NewClient(WithAPI(server.URL))
+
+	prompt, err := client.UpdatePrompt(context.Background(), "custom", "Be concise.", "Concise")
+	if err != nil {
+		t.Fatalf("UpdatePrompt: %v", err)
+	}
+	if prompt.Key != "custom" || prompt.Label != "Concise" || prompt.Prompt != "Be concise." {
+		t.Fatalf("prompt = %+v", prompt)
+	}
+}
+
+func TestAPIUpdatePromptOmitsEmptyLabel(t *testing.T) {
+	var body map[string]any
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.Method != http.MethodPut || r.URL.Path != "/v1/prompts/custom" {
+			t.Errorf("%s %s", r.Method, r.URL.Path)
+		}
+		_ = json.NewDecoder(r.Body).Decode(&body)
+		w.Header().Set("Content-Type", "application/json")
+		_, _ = io.WriteString(w, `{"key":"custom","label":"Custom","prompt":"Be concise.","is_protected":false,"builtin":false,"updated_at":"2026-12-20T09:00:00Z"}`)
+	}))
+	defer server.Close()
+	client := NewClient(WithAPI(server.URL))
+
+	updated, err := client.UpdatePrompt(context.Background(), "custom", "Be concise.", "")
+	if err != nil {
+		t.Fatalf("UpdatePrompt: %v", err)
+	}
+	if _, present := body["label"]; present {
+		t.Fatalf("empty label should be omitted: %#v", body)
+	}
+	if body["prompt"] != "Be concise." {
+		t.Fatalf("body = %#v", body)
+	}
+	if updated.Label != "Custom" {
+		t.Fatalf("label = %q, want preserved existing label", updated.Label)
+	}
+}
+
+func TestAPIDeletePrompt(t *testing.T) {
+	var gotMethod, gotPath string
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		gotMethod, gotPath = r.Method, r.URL.Path
+		w.WriteHeader(http.StatusNoContent)
+	}))
+	defer server.Close()
+	client := NewClient(WithAPI(server.URL))
+
+	if err := client.DeletePrompt(context.Background(), "custom"); err != nil {
+		t.Fatalf("DeletePrompt: %v", err)
+	}
+	if gotMethod != http.MethodDelete || gotPath != "/v1/prompts/custom" {
+		t.Fatalf("request = %s %s", gotMethod, gotPath)
+	}
+}
+
+func TestAPIPromptKeyEscapesPath(t *testing.T) {
+	var requests []string
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		requests = append(requests, r.Method+" "+r.URL.EscapedPath())
+		if r.Method == http.MethodGet {
+			w.Header().Set("Content-Type", "application/json")
+			_, _ = io.WriteString(w, `{"key":"a/b c","label":"","prompt":"x","is_protected":false,"builtin":false,"updated_at":""}`)
+			return
+		}
+		w.WriteHeader(http.StatusNoContent)
+	}))
+	defer server.Close()
+	client := NewClient(WithAPI(server.URL))
+
+	if _, err := client.GetPrompt(context.Background(), "a/b c"); err != nil {
+		t.Fatalf("GetPrompt: %v", err)
+	}
+	if err := client.DeletePrompt(context.Background(), "a/b c"); err != nil {
+		t.Fatalf("DeletePrompt: %v", err)
+	}
+	want := []string{"GET /v1/prompts/a%2Fb%20c", "DELETE /v1/prompts/a%2Fb%20c"}
+	if strings.Join(requests, ",") != strings.Join(want, ",") {
+		t.Fatalf("requests = %v, want %v", requests, want)
+	}
+}
+
+func TestAPIProtectedPromptForbidden(t *testing.T) {
+	server := newJSONServer(t, http.MethodPut, "/v1/prompts/system", nil, http.StatusForbidden,
+		`{"code":"prompt_protected","message":"Protected prompts can only be edited from the GUI."}`)
+	client := NewClient(WithAPI(server.URL))
+
+	_, err := client.UpdatePrompt(context.Background(), "system", "Changed", "")
+	var apiErr *APIError
+	if !errors.As(err, &apiErr) {
+		t.Fatalf("error = %T %v, want *APIError", err, err)
+	}
+	if apiErr.Status != http.StatusForbidden || apiErr.Code != "prompt_protected" {
+		t.Fatalf("APIError = %+v", apiErr)
+	}
+	if !strings.Contains(apiErr.Message, "Protected") {
+		t.Fatalf("message = %q", apiErr.Message)
+	}
+}
+
+func TestAPIDeletePromptProtectedForbidden(t *testing.T) {
+	server := newJSONServer(t, http.MethodDelete, "/v1/prompts/system", nil, http.StatusForbidden,
+		`{"code":"prompt_protected","message":"Protected prompts cannot be deleted."}`)
+	client := NewClient(WithAPI(server.URL))
+
+	err := client.DeletePrompt(context.Background(), "system")
+	var apiErr *APIError
+	if !errors.As(err, &apiErr) {
+		t.Fatalf("error = %T %v, want *APIError", err, err)
+	}
+	if apiErr.Status != http.StatusForbidden || apiErr.Code != "prompt_protected" {
+		t.Fatalf("APIError = %+v", apiErr)
+	}
+}
+
+func TestAPIPromptRequiresKey(t *testing.T) {
+	client := NewClient(WithAPI("http://127.0.0.1:1"))
+	calls := []struct {
+		name string
+		call func() error
+	}{
+		{"get", func() error { _, err := client.GetPrompt(context.Background(), " "); return err }},
+		{"create", func() error { _, err := client.CreatePrompt(context.Background(), "", "body", ""); return err }},
+		{"update", func() error { _, err := client.UpdatePrompt(context.Background(), "", "body", ""); return err }},
+		{"delete", func() error { return client.DeletePrompt(context.Background(), " ") }},
+	}
+	for _, test := range calls {
+		err := test.call()
+		var apiErr *APIError
+		if !errors.As(err, &apiErr) {
+			t.Fatalf("%s: error = %T %v, want *APIError", test.name, err, err)
+		}
+		if apiErr.Code != "invalid_argument" || !strings.Contains(apiErr.Message, "prompt key") {
+			t.Fatalf("%s: APIError = %+v", test.name, apiErr)
+		}
+	}
+}

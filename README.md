@@ -119,6 +119,12 @@ func (c *Client) Usage(ctx context.Context) (UsageSummary, error)
 func (c *Client) SetCompactionModel(ctx context.Context, provider, model string) (CompactionModel, error)
 func (c *Client) ResetCompactionModel(ctx context.Context) (CompactionModel, error)
 
+func (c *Client) ListPrompts(ctx context.Context) ([]PromptSummary, error)
+func (c *Client) GetPrompt(ctx context.Context, key string) (Prompt, error)
+func (c *Client) CreatePrompt(ctx context.Context, key, prompt, label string) (Prompt, error)
+func (c *Client) UpdatePrompt(ctx context.Context, key, prompt, label string) (Prompt, error)
+func (c *Client) DeletePrompt(ctx context.Context, key string) error
+
 func (c *Client) CheckUpdate(ctx context.Context) (UpdateInfo, error)
 func (c *Client) Update(ctx context.Context, onProgress func(UpdateProgress)) (UpdateResult, error)
 ```
@@ -150,6 +156,11 @@ Backend mapping:
 | `Usage` | `--usage --json` | `GET /v1/usage` |
 | `SetCompactionModel` | `--set-compaction-model provider:model --json` | `PUT /v1/settings/compaction-model` |
 | `ResetCompactionModel` | `--reset-compaction-model --json` | `DELETE /v1/settings/compaction-model` |
+| `ListPrompts` | `--list-prompts --json` | `GET /v1/prompts` |
+| `GetPrompt` | `--get-prompt <key> --json` | `GET /v1/prompts/{key}` |
+| `CreatePrompt` | `--create-prompt <key> --prompt-text <prompt> [--prompt-label <label>] --json` | `POST /v1/prompts` `{key,prompt,label?}` |
+| `UpdatePrompt` | `--update-prompt <key> --prompt-text <prompt> [--prompt-label <label>] --json` | `PUT /v1/prompts/{key}` `{prompt,label?}` |
+| `DeletePrompt` | `--delete-prompt <key> --json` | `DELETE /v1/prompts/{key}` |
 | `CheckUpdate` | `--check-update --json` | `GET /v1/update` |
 | `Update` | `--update --json` | `POST /v1/update` |
 
@@ -174,6 +185,8 @@ The default backend is CLI.
 | `UsageModel` | `Tokens`, `Cost`, `InputTokens`, `OutputTokens`, `CachedInputTokens` |
 | `UsageDay` | `Date`, totals, `Models` (`map[string]UsageModel`) |
 | `UsageSummary` | `Tokens`, `Cost`, `InputTokens`, `OutputTokens`, `CachedInputTokens`, `Models`, `Days` |
+| `PromptSummary` | `Key`, `Label`, `IsProtected`, `Builtin`, `UpdatedAt` |
+| `Prompt` | `Key`, `Label`, `Prompt`, `IsProtected`, `Builtin`, `UpdatedAt` |
 
 `VersionInfo.Backend` is `"cli"` or `"api"`. The CLI reports frontend
 `"bee-cli"` and the API reports `"bee-api"`.
@@ -243,6 +256,53 @@ if err != nil {
 arrives, including the terminal `done` event. A nil callback drains the stream.
 Message options are not part of the `streamMessage` contract; use
 `SendMessage` when provider/model/approval/image overrides are needed.
+
+### Prompt management
+
+```go
+prompts, err := client.ListPrompts(ctx)
+if err != nil {
+	return err
+}
+for _, summary := range prompts {
+	fmt.Println(summary.Key, summary.Label, summary.IsProtected, summary.Builtin)
+}
+
+prompt, err := client.CreatePrompt(ctx, "custom-instructions", "Answer in Spanish.", "Custom instructions")
+if err != nil {
+	return err
+}
+fmt.Println(prompt.Prompt)
+
+prompt, err = client.UpdatePrompt(ctx, "custom-instructions", "Answer briefly in Spanish.", "")
+if err != nil {
+	return err
+}
+// prompt.Label still holds "Custom instructions": an empty label keeps it.
+
+if err := client.DeletePrompt(ctx, "custom-instructions"); err != nil {
+	return err
+}
+```
+
+`ListPrompts` returns summaries without the prompt body; `GetPrompt`,
+`CreatePrompt` and `UpdatePrompt` return the full `Prompt`. A missing prompt is
+an error for `GetPrompt`, `UpdatePrompt` and `DeletePrompt`; it is never
+created implicitly.
+
+Prompt keys are unique, case-sensitive identifiers of 1–50 characters using
+letters, digits, `-` or `_`, starting with a letter or digit. Invalid keys are
+rejected by the backend on create, update, get and delete.
+
+Protected prompts are readable through the SDK, CLI and API, but create,
+update and delete requests for them are rejected: an `APIError` with status
+`403` in API mode, or a `CLIError` in CLI mode. Only the GUI can edit or reset
+protected prompts. Creating a prompt never produces a protected prompt, and
+updating preserves the existing protection flag. Built-in prompts cannot be
+deleted.
+
+An empty label omits `--prompt-label` in CLI mode and is omitted from the
+request body in API mode, so `UpdatePrompt` keeps the existing label.
 
 ### Update check and installation
 

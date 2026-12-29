@@ -366,3 +366,29 @@ func compactionModelFromMap(payload map[string]any) CompactionModel {
 		Model:    str(payload, "compaction_model", "model"),
 	}
 }
+
+// promptSummaryFromMap normalizes a prompt metadata object.
+func promptSummaryFromMap(entry map[string]any) PromptSummary {
+	isProtected, _ := boolean(entry, "is_protected")
+	builtin, _ := boolean(entry, "builtin")
+	return PromptSummary{
+		Key:         str(entry, "key"),
+		Label:       str(entry, "label"),
+		IsProtected: isProtected,
+		Builtin:     builtin,
+		UpdatedAt:   str(entry, "updated_at"),
+	}
+}
+
+// promptFromMap normalizes a full prompt object including its body.
+func promptFromMap(entry map[string]any) Prompt {
+	summary := promptSummaryFromMap(entry)
+	return Prompt{
+		Key:         summary.Key,
+		Label:       summary.Label,
+		Prompt:      str(entry, "prompt"),
+		IsProtected: summary.IsProtected,
+		Builtin:     summary.Builtin,
+		UpdatedAt:   summary.UpdatedAt,
+	}
+}

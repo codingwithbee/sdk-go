@@ -350,6 +350,90 @@ func (t *apiTransport) ResetCompactionModel(ctx context.Context) (CompactionMode
 	return compactionModelFromMap(payload), nil
 }
 
+// ListPrompts calls GET /v1/prompts and returns the prompt summaries.
+func (t *apiTransport) ListPrompts(ctx context.Context) ([]PromptSummary, error) {
+	payload, err := t.doJSON(ctx, http.MethodGet, "/prompts", nil, nil)
+	if err != nil {
+		return nil, err
+	}
+	entries := anyObjectsAt(payload, "prompts")
+	prompts := make([]PromptSummary, 0, len(entries))
+	for _, entry := range entries {
+		prompts = append(prompts, promptSummaryFromMap(entry))
+	}
+	return prompts, nil
+}
+
+// GetPrompt calls GET /v1/prompts/{key}.
+func (t *apiTransport) GetPrompt(ctx context.Context, key string) (Prompt, error) {
+	key = strings.TrimSpace(key)
+	if key == "" {
+		return Prompt{}, &APIError{Code: "invalid_argument", Message: "prompt key is required"}
+	}
+	payload, err := t.doJSON(ctx, http.MethodGet, "/prompts/"+url.PathEscape(key), nil, nil)
+	if err != nil {
+		return Prompt{}, err
+	}
+	prompt := promptFromMap(payload)
+	if prompt.Key == "" {
+		prompt.Key = key
+	}
+	return prompt, nil
+}
+
+// CreatePrompt calls POST /v1/prompts. The label is omitted from the request
+// body when it is empty.
+func (t *apiTransport) CreatePrompt(ctx context.Context, key, prompt, label string) (Prompt, error) {
+	key = strings.TrimSpace(key)
+	if key == "" {
+		return Prompt{}, &APIError{Code: "invalid_argument", Message: "prompt key is required"}
+	}
+	body := map[string]any{"key": key, "prompt": prompt}
+	if label != "" {
+		body["label"] = label
+	}
+	payload, err := t.doJSON(ctx, http.MethodPost, "/prompts", nil, body)
+	if err != nil {
+		return Prompt{}, err
+	}
+	created := promptFromMap(payload)
+	if created.Key == "" {
+		created.Key = key
+	}
+	return created, nil
+}
+
+// UpdatePrompt calls PUT /v1/prompts/{key}. The label is omitted from the
+// request body when it is empty so the backend keeps the existing label.
+func (t *apiTransport) UpdatePrompt(ctx context.Context, key, prompt, label string) (Prompt, error) {
+	key = strings.TrimSpace(key)
+	if key == "" {
+		return Prompt{}, &APIError{Code: "invalid_argument", Message: "prompt key is required"}
+	}
+	body := map[string]any{"prompt": prompt}
+	if label != "" {
+		body["label"] = label
+	}
+	payload, err := t.doJSON(ctx, http.MethodPut, "/prompts/"+url.PathEscape(key), nil, body)
+	if err != nil {
+		return Prompt{}, err
+	}
+	updated := promptFromMap(payload)
+	if updated.Key == "" {
+		updated.Key = key
+	}
+	return updated, nil
+}
+
+// DeletePrompt calls DELETE /v1/prompts/{key}.
+func (t *apiTransport) DeletePrompt(ctx context.Context, key string) error {
+	key = strings.TrimSpace(key)
+	if key == "" {
+		return &APIError{Code: "invalid_argument", Message: "prompt key is required"}
+	}
+	return t.doOnly(ctx, http.MethodDelete, "/prompts/"+url.PathEscape(key), nil)
+}
+
 // CheckUpdate calls GET /v1/update.
 func (t *apiTransport) CheckUpdate(ctx context.Context) (UpdateInfo, error) {
 	payload, err := t.doJSON(ctx, http.MethodGet, "/update", nil, nil)

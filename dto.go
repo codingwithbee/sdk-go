@@ -191,3 +191,41 @@ type UsageSummary struct {
 	Models            []string   `json:"models"`
 	Days              []UsageDay `json:"days"`
 }
+
+// PromptSummary is one entry of ListPrompts. It carries the prompt metadata
+// without the prompt body.
+type PromptSummary struct {
+	// Key is the unique prompt identifier, for example "bee-assistant" or
+	// "custom-instructions".
+	Key string `json:"key"`
+	// Label is the human-readable prompt name.
+	Label string `json:"label"`
+	// IsProtected reports whether the prompt can only be edited or reset from
+	// the GUI. Protected prompts are readable from every frontend.
+	IsProtected bool `json:"is_protected"`
+	// Builtin reports whether the prompt ships with the agent.
+	Builtin bool `json:"builtin"`
+	// UpdatedAt is the last modification timestamp reported by the backend.
+	UpdatedAt string `json:"updated_at"`
+}
+
+// Prompt is a full prompt, including its body. It is returned by GetPrompt,
+// CreatePrompt and UpdatePrompt; ListPrompts returns PromptSummary values
+// without the body.
+type Prompt struct {
+	// Key is the unique prompt identifier, for example "bee-assistant" or
+	// "custom-instructions".
+	Key string `json:"key"`
+	// Label is the human-readable prompt name.
+	Label string `json:"label"`
+	// Prompt is the prompt body.
+	Prompt string `json:"prompt"`
+	// IsProtected reports whether the prompt can only be edited or reset from
+	// the GUI. Protected prompts are readable from every frontend.
+	IsProtected bool `json:"is_protected"`
+	// Builtin reports whether the prompt ships with the agent. Built-in
+	// prompts cannot be deleted.
+	Builtin bool `json:"builtin"`
+	// UpdatedAt is the last modification timestamp reported by the backend.
+	UpdatedAt string `json:"updated_at"`
+}

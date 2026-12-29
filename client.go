@@ -201,6 +201,37 @@ func (c *Client) ResetCompactionModel(ctx context.Context) (CompactionModel, err
 	return c.currentTransport().ResetCompactionModel(nonNilContext(ctx))
 }
 
+// ListPrompts returns every prompt summary. Summaries carry the prompt metadata
+// but not the prompt body.
+func (c *Client) ListPrompts(ctx context.Context) ([]PromptSummary, error) {
+	return c.currentTransport().ListPrompts(nonNilContext(ctx))
+}
+
+// GetPrompt returns the full prompt stored under key. A missing prompt is an
+// error; it is never created implicitly.
+func (c *Client) GetPrompt(ctx context.Context, key string) (Prompt, error) {
+	return c.currentTransport().GetPrompt(nonNilContext(ctx), key)
+}
+
+// CreatePrompt creates a prompt with key and body. An empty label lets the
+// backend use its default. Creating a prompt never produces a protected prompt.
+func (c *Client) CreatePrompt(ctx context.Context, key, prompt, label string) (Prompt, error) {
+	return c.currentTransport().CreatePrompt(nonNilContext(ctx), key, prompt, label)
+}
+
+// UpdatePrompt replaces the body of the prompt stored under key. An empty
+// label keeps the existing label. The protection flag is preserved. Built-in
+// and protected prompts are rejected by the backend.
+func (c *Client) UpdatePrompt(ctx context.Context, key, prompt, label string) (Prompt, error) {
+	return c.currentTransport().UpdatePrompt(nonNilContext(ctx), key, prompt, label)
+}
+
+// DeletePrompt removes the prompt stored under key. Built-in and protected
+// prompts are rejected by the backend.
+func (c *Client) DeletePrompt(ctx context.Context, key string) error {
+	return c.currentTransport().DeletePrompt(nonNilContext(ctx), key)
+}
+
 // CheckUpdate asks the selected backend whether a newer frontend or agent
 // release is published. The backend is the only component that contacts the
 // distribution service.
